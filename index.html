@@ -52,16 +52,19 @@ h1 span{color:var(--soft);font-weight:500;font-size:.5em;display:block;margin-to
 .msg.ok{color:var(--ok)}.msg.bad{color:var(--red)}
 .ghost{font:inherit;font-weight:800;font-size:18px;border:2px solid var(--yel);background:var(--helpbg);color:var(--ink);border-radius:14px;padding:6px 16px;min-height:44px;cursor:pointer}
 .help{background:var(--helpbg);border:2px solid var(--yel);border-radius:16px;padding:12px 14px;margin-top:10px}
-.help ol{margin:0;padding-left:26px;font-size:clamp(20px,4.6vw,26px);font-weight:700;font-variant-numeric:tabular-nums}
-.help ol li::marker{color:var(--soft)}
+.help ul{list-style:none;margin:0;padding:0;font-size:clamp(20px,4.6vw,26px);font-weight:700;font-variant-numeric:tabular-nums}
+.help .lab{color:var(--soft);font-size:.75em;display:inline-block;min-width:5.2em}
 .help .tip{margin:0 0 6px;color:var(--soft);font-weight:700}
-.fig{position:relative;height:150px;margin-top:6px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.fig .ax{stroke:var(--ink);stroke-width:2}.fig .tk{stroke:var(--soft)}
-.fig text{fill:var(--soft);font:700 13px "Baloo 2",system-ui,sans-serif;text-anchor:middle}
-.fig text.pt{fill:var(--ink);font-size:17px}.fig text.q{fill:var(--red)}
-.fig .j{fill:none;stroke-width:3}.fig .j.t{stroke:var(--blue)}.fig .j.o{stroke:var(--red)}
-.fig text.jl{font-size:15px}.fig text.jl.t{fill:var(--blue)}.fig text.jl.o{fill:var(--red)}
-.fig circle{fill:var(--ink)}
+.vis{display:grid;gap:10px;margin-top:10px}
+.vrow{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.vrow>b{font-size:15px;color:var(--soft);min-width:5.2em}
+.blk{display:flex;align-items:flex-end;gap:4px;flex-wrap:wrap}
+.blk em{font-style:normal;font-size:15px;color:var(--soft);font-weight:700;align-self:center;margin-left:4px}
+.grp{display:flex;gap:4px;outline:2px dashed var(--ok);outline-offset:3px;border-radius:3px}
+.rod.b{background:repeating-linear-gradient(var(--red) 0 11px,#0000 11px 12px);outline-color:color-mix(in srgb,var(--red) 60%,#000)}
+.one.b{background:var(--red)}
+.x{opacity:.2}
+.rod.br{opacity:.35;outline-style:dashed}
 .hint{display:flex;flex-wrap:wrap;gap:14px 26px;margin-top:10px}
 .num{display:flex;align-items:flex-end;gap:4px;flex-wrap:wrap}
 .num b{font-size:15px;color:var(--soft);width:100%}
@@ -114,8 +117,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-of
       </div>
       <div class="help" id="help" hidden>
         <p class="tip" id="tip"></p>
-        <ol id="steps"></ol>
-        <div class="fig" id="fig"><svg id="line" aria-hidden="true"></svg></div>
+        <ul id="steps"></ul>
+        <div class="vis" id="vis" aria-hidden="true"></div>
       </div>
       <div class="hint" id="hint" hidden></div>
       <div class="pad" id="pad">
@@ -166,30 +169,47 @@ function makeTask(){
   }
   return { a, b, op, res: op === '+' ? a + b : a - b, state: null };
 }
-// Rozklad: najprv desiatky, potom jednotky; pri prechode cez desiatku najprv po najbližšiu desiatku.
-function plan(t){
-  const s = t.op === '+' ? 1 : -1, sign = t.op === '+' ? '+' : '−';
-  const jumps = [];
-  let cur = t.a;
-  const tens = Math.floor(t.b / 10) * 10, ones = t.b % 10;
-  if (tens) jumps.push({ by: tens, k: 't' });
-  if (ones){
-    const m = tens ? t.a + s * tens : t.a;
-    const r = m % 10, gap = s > 0 ? (r ? 10 - r : 0) : r;
-    if (gap && ones > gap){ jumps.push({ by: gap, k: 'o' }); jumps.push({ by: ones - gap, k: 'o' }); }
-    else jumps.push({ by: ones, k: 'o' });
+const rods = (n, c = '') => `<span class="rod ${c}"></span>`.repeat(n);
+const cube = c => `<span class="one ${c}"></span>`;
+// Postup: desiatky zvlášť, jednotky zvlášť, potom spojiť.
+// Vracia vetu s radou, riadky [nadpis, výraz, výsledok] a kocky po riadkoch.
+function steps(t){
+  const a = t.a, b = t.b, at = a - a % 10, ao = a % 10, bt = b - b % 10, bo = b % 10;
+  const L = [], V = [];
+  let tip;
+  if (t.op === '+'){
+    const T = at + bt, O = ao + bo;
+    if (at && bt) L.push(['Desiatky', `${at} + ${bt}`, T]); else if (T) L.push(['Desiatky', '', T]);
+    if (ao && bo) L.push(['Jednotky', `${ao} + ${bo}`, O]); else if (O) L.push(['Jednotky', '', O]);
+    if (T && O) L.push(['Spolu', `${T} + ${O}`, t.res]);
+    tip = T && O ? 'Rozlož obe čísla na desiatky a jednotky. Desiatky sčítaj zvlášť, jednotky zvlášť a potom to spoj.'
+        : T ? `Desiatky počítaj ako malé čísla: ${at / 10} + ${bt / 10}, a potom pridaj nulu.`
+        : 'Príklad do 20. Pomôž si kockami alebo prstami.';
+    if (T) V.push(['Desiatky', rods(at / 10) + rods(bt / 10, 'b')]);
+    if (O){
+      const c = [...Array(ao).fill(''), ...Array(bo).fill('b')];
+      V.push(['Jednotky', O >= 10
+        ? `<span class="grp">${c.slice(0, 10).map(cube).join('')}</span>${c.slice(10).map(cube).join('')}<em>10 jednotiek = 1 desiatka</em>`
+        : c.map(cube).join('')]);
+    }
+  } else {
+    const m = a - bt, borrow = bo > ao;
+    if (bt) L.push(['Desiatky', `${a} − ${bt}`, m]);
+    if (bo){
+      if (m < 20) L.push(['Jednotky', `${m} − ${bo}`, t.res]);
+      else if (!borrow){ L.push(['Jednotky', `${ao} − ${bo}`, ao - bo]); L.push(['Spolu', `${m - ao} + ${ao - bo}`, t.res]); }
+      else { L.push(['Jednotky', `${ao} − ${bo} nejde, rozmeň desiatku: ${10 + ao} − ${bo}`, 10 + ao - bo]); L.push(['Spolu', `${m - ao - 10} + ${10 + ao - bo}`, t.res]); }
+    }
+    tip = !bt && a <= 20 ? 'Príklad do 20. Pomôž si kockami alebo prstami.'
+        : 'Najprv odčítaj desiatky, potom jednotky.' + (borrow ? ' Keď jednotiek nie je dosť, rozmeň jednu desiatku na 10 jednotiek.' : '');
+    const n = at / 10, k = bt / 10;
+    if (n) V.push(['Desiatky', Array.from({ length: n }, (_, i) =>
+      rods(1, i >= n - k ? 'x' : borrow && i === n - k - 1 ? 'br' : '')).join('')]);
+    const c = borrow ? [...Array(ao).fill(''), ...Array(10).fill('b')] : Array(ao).fill('');
+    for (let i = c.length - bo; i < c.length; i++) c[i] += ' x';
+    if (c.length) V.push(['Jednotky', c.map(cube).join('') + (borrow ? '<em>10 jednotiek z rozmenenej desiatky</em>' : '')]);
   }
-  return jumps.map(j => { const from = cur; cur += s * j.by; return { from, to: cur, by: j.by, k: j.k, sign }; });
-}
-function tipFor(t, j){
-  const tens = Math.floor(t.b / 10) * 10, ones = t.b % 10;
-  if (j.length === 1) return t.b % 10 === 0 && t.a % 10 === 0
-    ? `Počítaj desiatky ako malé čísla: ${t.a / 10} ${t.op} ${t.b / 10}, a potom pridaj nulu.`
-    : 'Stačí jeden skok.';
-  const parts = [];
-  if (tens) parts.push(`Číslo ${t.b} rozlož: ${tens} a ${ones}. Najprv ${t.op === '+' ? 'pridaj' : 'uber'} desiatky, potom jednotky.`);
-  if (j.filter(x => x.k === 'o').length === 2) parts.push(`Jednotky ${t.op === '+' ? 'pridávaj' : 'uberaj'} cez celú desiatku ${j[j.length - 1].from}.`);
-  return parts.join(' ');
+  return { tip, L, V };
 }
 function newRound(){
   round = []; const seen = new Set();
@@ -223,44 +243,14 @@ function drawTask(cls){
 }
 let shown = null;
 function drawHelp(reveal){
-  const t = round[idx], j = plan(t);
-  shown = { t, j, reveal };
-  $('tip').textContent = tipFor(t, j);
-  $('steps').innerHTML = j.map((x, i) =>
-    `<li>${x.from} ${x.sign} ${x.by} = ${i === j.length - 1 && !reveal ? '?' : x.to}</li>`).join('');
+  const t = round[idx], h = steps(t);
+  shown = true;
+  $('tip').textContent = h.tip;
+  $('steps').innerHTML = h.L.map(([l, e, r], i) =>
+    `<li><span class="lab">${l}:</span> ${e ? e + ' = ' : ''}${i === h.L.length - 1 && !reveal ? '?' : r}</li>`).join('');
+  $('vis').innerHTML = h.V.map(([l, html]) => `<div class="vrow"><b>${l}</b><div class="blk">${html}</div></div>`).join('');
   $('help').hidden = false; $('helpBtn').hidden = true;
-  drawLine();
 }
-function drawLine(){
-  const s = $('line');
-  if (!shown || $('help').hidden) return;
-  const { j, reveal } = shown;
-  const W = s.clientWidth, H = s.clientHeight;
-  if (!W) return;
-  const pts = [j[0].from, ...j.map(x => x.to)];
-  const lo = Math.floor(Math.min(...pts) / 10) * 10, hi = Math.max(lo + 10, Math.ceil(Math.max(...pts) / 10) * 10);
-  const L = 18, X = v => L + (v - lo) / (hi - lo) * (W - 2 * L), y = H - 44, ppu = (W - 2 * L) / (hi - lo);
-  let o = `<line class="ax" x1="${L - 8}" x2="${W - L + 8}" y1="${y}" y2="${y}"/>`;
-  for (let v = lo; v <= hi; v++){
-    const major = v % 10 === 0;
-    if (!major && ppu < 5) continue;
-    o += `<line class="tk" x1="${X(v)}" x2="${X(v)}" y1="${y - (major ? 8 : 4)}" y2="${y + (major ? 8 : 4)}"/>`;
-    if (major && !pts.some(p => Math.abs(p - v) * ppu < 24)) o += `<text x="${X(v)}" y="${y + 26}">${v}</text>`;
-  }
-  j.forEach((x, i) => {
-    const x1 = X(x.from), x2 = X(x.to), mid = (x1 + x2) / 2, h = Math.min(70, Math.abs(x2 - x1) * .5 + 18);
-    o += `<path class="j ${x.k}" d="M${x1} ${y} Q${mid} ${y - 2 * h} ${x2} ${y}"/>`;
-    o += `<text class="jl ${x.k}" x="${mid}" y="${y - h - 6}">${x.sign}${x.by}</text>`;
-  });
-  pts.forEach((p, i) => {
-    const last = i === pts.length - 1, q = last && !reveal;
-    o += `<circle cx="${X(p)}" cy="${y}" r="5"/>`;
-    const near = i > 0 && Math.abs(p - pts[i - 1]) * ppu < 26;
-    o += `<text class="pt${q ? ' q' : ''}" x="${X(p)}" y="${y + (near ? 42 : 26)}">${q ? '?' : p}</text>`;
-  });
-  s.innerHTML = o;
-}
-const ro = new ResizeObserver(drawLine); ro.observe($('fig'));
 function setGo(next){
   $('goKey').classList.toggle('next', next);
   $('goKey').textContent = next ? 'Ďalej' : '✓';
