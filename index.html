@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Počítame do 100</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
+<style>
+/* VOICE: warm, encouraging, one task at a time, big and calm for a young child
+   IDEA: a page of a squared school notebook (štvorčekový zošit) with a red margin line
+   PICTURE: the example itself, written huge on the grid, with tens rods and ones cubes as a hint
+   COLOUR and TYPE: paper white, notebook-blue grid, margin red, pencil yellow; Baloo 2 throughout
+   LAYOUT: settings row, notebook card with example and keypad, ten progress dots; stacks on phones */
+:root{color-scheme:light dark;
+ --bg:light-dark(#eaf1f8,#0f1a2a);--paper:light-dark(#fff,#16243a);--grid:light-dark(#cfe0f3,#22385a);
+ --ink:light-dark(#1b2a44,#e8eef8);--soft:light-dark(#5b6b85,#9fb0c9);--blue:light-dark(#2c64c6,#7fb0ff);
+ --red:light-dark(#e0473c,#ff7a6e);--yel:light-dark(#ffc93c,#ffd35c);--ok:light-dark(#1f9d55,#4fd18b);
+ --key:light-dark(#f3f7fc,#1d2f4b);--keyb:light-dark(#c6d6ea,#2e4a72)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Baloo 2",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:20px max(16px,4vw) 40px;display:grid;gap:16px}
+h1{font-size:clamp(30px,6vw,44px);line-height:1.05;margin:0;font-weight:800;text-wrap:balance}
+h1 span{color:var(--soft);font-weight:500;font-size:.5em;display:block;margin-top:6px}
+.opts{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.seg{display:flex;background:var(--paper);border:2px solid var(--keyb);border-radius:14px;padding:3px;gap:3px}
+.seg button{font:inherit;font-weight:700;border:0;background:none;color:var(--ink);padding:6px 14px;border-radius:10px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--blue);color:var(--paper)}
+.chk{display:flex;align-items:center;gap:8px;font-weight:700;cursor:pointer;min-height:44px}
+.chk input{width:22px;height:22px;accent-color:var(--blue)}
+.book{position:relative;background:var(--paper);border-radius:20px;padding:22px 20px 22px 52px;
+ background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+ background-size:24px 24px;background-position:-1px -1px;box-shadow:0 10px 30px -14px #0b2a5a55;overflow:hidden}
+.book::before{content:"";position:absolute;top:0;bottom:0;left:36px;width:2px;background:var(--red);opacity:.7}
+.dots{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.dots i{width:18px;height:18px;border-radius:50%;border:2px solid var(--keyb);background:var(--paper)}
+.dots i.ok{background:var(--ok);border-color:var(--ok)}.dots i.bad{background:var(--red);border-color:var(--red)}
+.dots i.now{border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 30%,transparent)}
+.task{font-size:clamp(52px,13vw,96px);font-weight:800;line-height:1.1;display:flex;flex-wrap:wrap;align-items:center;gap:0 .25em;margin:8px 0 4px;font-variant-numeric:tabular-nums}
+.ans{min-width:1.9em;padding:0 .12em;border-bottom:6px solid var(--blue);color:var(--blue);text-align:center;border-radius:4px}
+.ans.empty{color:transparent}
+.task.good .ans{color:var(--ok);border-color:var(--ok)}
+.task.wrong .ans{color:var(--red);border-color:var(--red);animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+@media(prefers-reduced-motion:reduce){.task.wrong .ans{animation:none}}
+.msg{min-height:1.6em;font-size:22px;font-weight:700;margin:0}
+.msg.ok{color:var(--ok)}.msg.bad{color:var(--red)}
+.hint{display:flex;flex-wrap:wrap;gap:14px 26px;margin-top:10px}
+.hint[hidden]{display:none}
+.num{display:flex;align-items:flex-end;gap:4px;flex-wrap:wrap}
+.num b{font-size:15px;color:var(--soft);width:100%}
+.rod{width:12px;height:120px;border-radius:3px;background:repeating-linear-gradient(var(--yel) 0 11px,#0000 11px 12px);outline:1px solid color-mix(in srgb,var(--yel) 60%,#000)}
+.one{width:12px;height:11px;border-radius:2px;background:var(--blue)}
+.ones{display:grid;grid-template-columns:repeat(2,12px);gap:1px;align-self:flex-end}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:360px;margin-top:14px}
+.pad button{font:inherit;font-size:30px;font-weight:800;min-height:64px;border-radius:16px;border:2px solid var(--keyb);background:var(--key);color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--keyb)}
+.pad button:active{transform:translateY(3px);box-shadow:none}
+.pad .go{background:var(--ok);border-color:var(--ok);color:#fff;box-shadow:0 3px 0 color-mix(in srgb,var(--ok) 60%,#000)}
+.pad .del{font-size:24px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.end{text-align:left}
+.stars{font-size:64px;line-height:1;color:var(--yel);letter-spacing:6px}
+.stars .off{color:var(--grid)}
+.end h2{font-size:36px;line-height:1.1;margin:10px 0 4px}
+.end ul{padding-left:20px;font-size:22px;margin:8px 0}
+.big{font:inherit;font-size:22px;font-weight:800;border:0;border-radius:16px;background:var(--blue);color:#fff;padding:12px 26px;min-height:56px;margin-top:12px;cursor:pointer}
+.foot{color:var(--soft);font-size:15px;margin:0}
+@media(max-width:600px){.book{padding:18px 14px 18px 40px}.book::before{left:26px}.pad{max-width:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Počítame do 100<span>Vyrieš 10 príkladov. Odpoveď ťukni na klávesnici alebo napíš.</span></h1>
+
+  <div class="opts">
+    <div class="seg" id="mode" role="group" aria-label="Druh príkladov">
+      <button data-v="add">Sčítanie +</button><button data-v="sub">Odčítanie −</button><button data-v="mix">Oboje</button>
+    </div>
+    <div class="seg" id="range" role="group" aria-label="Rozsah čísel">
+      <button data-v="20">do 20</button><button data-v="50">do 50</button><button data-v="100">do 100</button>
+    </div>
+    <label class="chk"><input type="checkbox" id="hintOn"> Pomôcka s kockami</label>
+  </div>
+
+  <section class="book" id="book">
+    <div class="dots" id="dots" aria-label="Postup v kole"></div>
+    <div id="play">
+      <div class="task" id="task" aria-live="polite"></div>
+      <p class="msg" id="msg"></p>
+      <div class="hint" id="hint" hidden></div>
+      <div class="pad" id="pad">
+        <button>7</button><button>8</button><button>9</button>
+        <button>4</button><button>5</button><button>6</button>
+        <button>1</button><button>2</button><button>3</button>
+        <button class="del" data-k="del" aria-label="Zmazať">⌫</button><button>0</button><button class="go" data-k="ok" aria-label="Skontrolovať">✓</button>
+      </div>
+    </div>
+    <div class="end" id="end" hidden></div>
+  </section>
+
+  <p class="foot" id="best"></p>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try { const v = localStorage.getItem('pocitanie.' + k); return v === null ? d : JSON.parse(v); } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem('pocitanie.' + k, JSON.stringify(v)); } catch(e){} }
+};
+const ROUND = 10;
+let mode = store.get('mode', 'mix'), range = store.get('range', 100), hintOn = store.get('hint', false);
+let round = [], idx = 0, typed = '', tries = 0, locked = false;
+
+const rnd = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
+function makeTask(){
+  const op = mode === 'mix' ? (Math.random() < .5 ? '+' : '−') : (mode === 'add' ? '+' : '−');
+  const R = range;
+  let a, b;
+  if (op === '+'){ a = rnd(1, R - 1); b = rnd(1, R - a); }
+  else { a = rnd(2, R); b = rnd(1, a - 1); }
+  return { a, b, op, res: op === '+' ? a + b : a - b, state: null };
+}
+function newRound(){
+  round = []; const seen = new Set();
+  while (round.length < ROUND){
+    const t = makeTask(), key = t.a + t.op + t.b;
+    if (!seen.has(key)){ seen.add(key); round.push(t); }
+  }
+  idx = 0; $('end').hidden = true; $('play').hidden = false; showTask();
+}
+function drawDots(){
+  $('dots').innerHTML = round.map((t, i) =>
+    `<i class="${t.state || ''}${i === idx && !$('play').hidden ? ' now' : ''}"></i>`).join('');
+}
+function blocks(n){
+  const tens = Math.floor(n / 10), ones = n % 10;
+  return '<span class="rod"></span>'.repeat(tens) +
+    (ones ? `<span class="ones">${'<span class="one"></span>'.repeat(ones)}</span>` : '');
+}
+function drawHint(){
+  const t = round[idx];
+  $('hint').hidden = !hintOn;
+  if (!hintOn) return;
+  $('hint').innerHTML =
+    `<div class="num"><b>${t.a} = ${Math.floor(t.a/10)} desiatok a ${t.a%10} jednotiek</b>${blocks(t.a)}</div>` +
+    `<div class="num"><b>${t.b} = ${Math.floor(t.b/10)} desiatok a ${t.b%10} jednotiek</b>${blocks(t.b)}</div>`;
+}
+function drawTask(cls){
+  const t = round[idx];
+  $('task').className = 'task' + (cls ? ' ' + cls : '');
+  $('task').innerHTML = `<span>${t.a}</span><span>${t.op}</span><span>${t.b}</span><span>=</span>` +
+    `<span class="ans${typed ? '' : ' empty'}">${typed || '?'}</span>`;
+}
+function showTask(){
+  typed = ''; tries = 0; locked = false;
+  $('msg').textContent = ''; $('msg').className = 'msg';
+  drawTask(); drawHint(); drawDots();
+}
+const praise = ['Výborne!', 'Super!', 'Správne!', 'Paráda!', 'Si šikovná!', 'Presne tak!'];
+function check(){
+  if (locked || !typed) return;
+  const t = round[idx];
+  if (+typed === t.res){
+    locked = true;
+    t.state = t.state || 'ok';
+    drawTask('good');
+    $('msg').textContent = praise[rnd(0, praise.length - 1)]; $('msg').className = 'msg ok';
+    drawDots();
+    setTimeout(next, 900);
+  } else {
+    tries++; t.state = 'bad';
+    drawTask('wrong'); drawDots();
+    if (tries < 2){
+      $('msg').textContent = 'Ešte raz, skús to znova.'; $('msg').className = 'msg bad';
+      typed = ''; setTimeout(() => { if (!locked) drawTask(); }, 500);
+    } else {
+      locked = true;
+      $('msg').textContent = `Správne je ${t.res}. Nevadí, ideme ďalej.`; $('msg').className = 'msg bad';
+      typed = String(t.res); setTimeout(() => drawTask('wrong'), 10);
+      setTimeout(next, 2200);
+    }
+  }
+}
+function next(){
+  idx++;
+  if (idx < ROUND) showTask(); else finish();
+}
+function finish(){
+  const good = round.filter(t => t.state === 'ok').length;
+  const stars = good >= 10 ? 3 : good >= 8 ? 2 : good >= 5 ? 1 : 0;
+  const best = Math.max(store.get('best', 0), good); store.set('best', best);
+  const bad = round.filter(t => t.state === 'bad');
+  $('play').hidden = true; drawDots();
+  $('end').innerHTML =
+    `<div class="stars">${'★'.repeat(stars)}<span class="off">${'★'.repeat(3 - stars)}</span></div>` +
+    `<h2>${good} z ${ROUND} správne${good === ROUND ? ' – všetko!' : ''}</h2>` +
+    (bad.length ? `<p>Tieto si ešte zopakuj:</p><ul>${bad.map(t => `<li>${t.a} ${t.op} ${t.b} = ${t.res}</li>`).join('')}</ul>`
+                : '<p>Bez jedinej chyby. Si jednotka!</p>') +
+    `<button class="big" id="again">Ďalšie kolo</button>`;
+  $('end').hidden = false;
+  $('again').onclick = newRound; $('again').focus();
+  drawBest();
+}
+function drawBest(){
+  const b = store.get('best', 0);
+  $('best').textContent = b ? `Najlepšie kolo na tomto zariadení: ${b} z ${ROUND}.` : '';
+}
+function press(k){
+  if ($('play').hidden){ if (k === 'ok') newRound(); return; }
+  if (locked) return;
+  if (k === 'del') typed = typed.slice(0, -1);
+  else if (k === 'ok') return check();
+  else if (typed.length < 3) typed = (typed === '0' ? '' : typed) + k;
+  drawTask();
+}
+$('pad').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  press(b.dataset.k || b.textContent);
+});
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (/^[0-9]$/.test(e.key)) press(e.key);
+  else if (e.key === 'Backspace') press('del');
+  else if (e.key === 'Enter'){
+    if (e.target.tagName === 'BUTTON' && !e.target.closest('#pad')) return;
+    e.preventDefault(); press('ok');
+  }
+});
+function setupSeg(id, get, set){
+  const el = $(id);
+  const paint = () => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v == get())));
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    set(b.dataset.v); paint(); newRound(); b.blur();
+  });
+  paint();
+}
+setupSeg('mode', () => mode, v => { mode = v; store.set('mode', v); });
+setupSeg('range', () => range, v => { range = +v; store.set('range', range); });
+$('hintOn').checked = hintOn;
+$('hintOn').addEventListener('change', e => { hintOn = e.target.checked; store.set('hint', hintOn); if (!$('play').hidden) drawHint(); });
+
+newRound(); drawBest();
+}
+</script>
+</body>
+</html>
